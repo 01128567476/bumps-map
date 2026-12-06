@@ -600,9 +600,9 @@
   function glideFrame(now) {
     var g = glide;
     if (!g || !meMarker) { glideRaf = null; return; }
-    // Live GPS can extrapolate briefly when a fix is late; simulated movement stays on the latest step to avoid bouncing back.
-    var maxT = demoTimer ? 1 : 1.3; // simulated steps must not extrapolate past their latest position
-    var t = Math.max(0, Math.min(maxT, (now - g.t0) / g.dur));
+    // t runs past 1 when the next fix is late: the dot keeps going at the same speed (up to 1.3x the usual gap) instead of
+    // stopping and then jumping when the fix finally arrives. GPS fixes are never perfectly regular, this hides it.
+    var t = Math.max(0, Math.min(1.3, (now - g.t0) / g.dur));
     if (g.arc) {
       // ride the road between fixes: interpolate by arc length, not by a straight chord, so the dot hugs the blue line
       var ga = geomAt(g.arc0 + (g.arc1 - g.arc0) * t);
@@ -697,17 +697,15 @@
       shown = pos; shownH = heading;
       routeOn = !!(sn && routePts && routePts.length > 1); curArc = sn ? sn.arc : -1;
     }
-    var nowT = performance.now(), dtFix = 0;
-    if (lastFixT) {
-      dtFix = nowT - lastFixT;
-      if (dtFix > 30 && dtFix < 4000) fixDur = fixDur * 0.6 + dtFix * 0.4;
-    }
+    var nowT = performance.now();
+    if (lastFixT) { var dtFix = nowT - lastFixT; if (dtFix > 30 && dtFix < 4000) fixDur = fixDur * 0.6 + dtFix * 0.4; }
     lastFixT = nowT;
-    var dur = demoTimer ? Math.max(60, Math.min(180, dtFix || 100)) : Math.max(60, fixDur);
+    var dur = Math.max(60, fixDur);
     // between two GPS fixes the road can bend: instead of a straight chord (which cuts the corner and leaves the line,
     // badly on mobile where fixes are sparse) the dot glides ALONG the route geometry, so it never leaves the blue line
     if (sn && routePts && routePts.length > 1 && routeOn && curArc >= 0) {
-      glide = { arc: true, arc0: curArc, arc1: Math.max(curArc, sn.arc), t0: nowT, dur: dur };
+      glide = { arc: true, arc0: curArc, arc1: sn.arc, t0: nowT, dur: dur };
+      curArc = sn.arc;
     } else {
       if (sn && routePts && routePts.length > 1) { routeOn = true; curArc = sn.arc; }
       else { routeOn = false; curArc = -1; }
@@ -741,7 +739,6 @@
   var fab = document.getElementById('btnRecenter');
   // always visible: one tap puts the view back the way it should be (follow me, heading-up, normal zoom, normal tilt)
   var RESET_ZOOM = 17;
-  var DRIVE_ZOOM = 17.5;
   fab.onclick = function () {
     follow = true; rotateMode = true;
     btnFollow.classList.add('on'); btnRot.classList.add('on');
@@ -935,7 +932,6 @@
     stopDemo(); gpsH = null; routeSynced = false; syncTries = 0;
     follow = true; rotateMode = true;
     btnFollow.classList.add('on'); btnRot.classList.add('on');
-    map.setZoom(DRIVE_ZOOM, { animate: false });
     btnTrack.classList.add('on'); btnTrack.textContent = 'وقف التتبع';
     watchId = navigator.geolocation.watchPosition(function (p) {
       var pos = [p.coords.latitude, p.coords.longitude], h = p.coords.heading, sp = p.coords.speed;
@@ -944,7 +940,7 @@
       if (typeof sp === 'number' && sp < 1) h = null; // standing still: GPS heading is random noise, keep the last one
       // low-pass the heading so the rotating map doesn't twitch on every noisy fix
       if (typeof h === 'number' && !isNaN(h)) { gpsH = (gpsH === null) ? h : (gpsH + angDiff(gpsH, h) * 0.45 + 360) % 360; h = gpsH; }
-      if (!meMarker) map.setView(pos, DRIVE_ZOOM);
+      if (!meMarker) map.setView(pos, 17);
       setMe(pos, h, p.coords.accuracy);
       // the first fix is often a rough network guess (hundreds of metres off): wait for an accurate one (<= 40 m),
       // or give up waiting after 10 fixes, then rebuild the route from there so the green dot is exactly where you are
@@ -1307,7 +1303,7 @@
     placeMeOnRoute(pos, h);
     var lastRouteDraw = Date.now();
     updateDemoRouteLine(pos, pts, i);
-    map.setView(pos, DRIVE_ZOOM, { animate: false });
+    map.setView(pos, map.getZoom(), { animate: false });
     btnDemo.classList.add('on'); btnDemo.textContent = 'وقف التجربة';
     demoTimer = setInterval(function () {
       var left = (onConn && i <= 1) ? connSpeed : 1.1;
@@ -1496,7 +1492,6 @@
     rotateMode = true;
     btnFollow.classList.add('on');
     btnRot.classList.add('on');
-    map.setZoom(DRIVE_ZOOM, { animate: false });
     var my = ++demoReq; demoStarting = true;
     btnDemo.textContent = 'بحدد مكانك...';
     getStartPos(function (here) {
@@ -1522,7 +1517,7 @@
     follow = true; rotateMode = true;
     btnFollow.classList.add('on'); btnRot.classList.add('on');
     flattenForDrive();
-    map.setView(pos, DRIVE_ZOOM, { animate: false });
+    map.setView(pos, map.getZoom(), { animate: false });
     btnDemo.classList.add('on'); btnDemo.textContent = 'وقف التجربة';
     demoTimer = setInterval(function () {
       step++;
