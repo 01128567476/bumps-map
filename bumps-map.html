@@ -171,6 +171,7 @@
     background: #22c55e; box-shadow: 0 0 0 2px var(--solid);
   }
   html.menu-open .fab { display: none; }
+  html.menu-open .sound-fab { display: none; }
 
   @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
     html:not(.drive) .bar, html:not(.drive) .menu {
@@ -244,6 +245,16 @@
     color: var(--accent); background: var(--solid); box-shadow: var(--shadow);
   }
   .fab[hidden] { display: none; }
+  .sound-fab {
+    position: fixed; left: 12px; bottom: calc(var(--bar-b) + 142px); z-index: 1000;
+    width: 52px; height: 52px; padding: 0; border-radius: 50%;
+    display: grid; place-items: center;
+    color: var(--accent); background: var(--solid); box-shadow: var(--shadow);
+  }
+  .sound-fab svg { width: 24px; height: 24px; }
+  .sound-fab.muted { color: var(--muted); }
+  .sound-fab.muted .sound-waves { display: none; }
+  .sound-fab:not(.muted) .mute-slash { display: none; }
   @media (prefers-reduced-motion: reduce) {
     .menu, .sheet .card, .banner.close::after, .me .halo { animation: none !important; }
   }
@@ -362,6 +373,13 @@
   <button class="tab" id="tgView" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2.5 9.5 5-9.5 5-9.5-5z"/><path d="m2.5 12 9.5 5 9.5-5"/><path d="m2.5 16.5 9.5 5 9.5-5"/></svg><span>العرض</span></button>
 </div>
 <button class="pill" id="btnCancelPick" hidden>إلغاء الاختيار</button>
+<button class="sound-fab" id="btnSoundFab" aria-label="تشغيل الصوت">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M11 5 6 9H3v6h3l5 4z"/>
+    <path class="sound-waves" d="M15 9.5a4 4 0 0 1 0 5M18 7a8 8 0 0 1 0 10"/>
+    <path class="mute-slash" d="M4 4 20 20"/>
+  </svg>
+</button>
 <button class="fab" id="btnRecenter" aria-label="رجّع الزوم واللف والمتابعة">
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg>
 </button>
@@ -792,12 +810,16 @@
     selectedSound = localStorage.getItem('bumpSound') || 'double';
   } catch (e) {}
   var btnMute = document.getElementById('btnMute');
+  var btnSoundFab = document.getElementById('btnSoundFab');
   var soundSelect = document.getElementById('soundSelect');
   if (['double', 'melody', 'bell', 'alarm', 'voice'].indexOf(selectedSound) < 0) selectedSound = 'double';
   soundSelect.value = selectedSound;
   function syncMuteButton() {
     btnMute.classList.toggle('on', !soundMuted);
     btnMute.textContent = soundMuted ? '🔇 الصوت مكتوم' : '🔊 تشغيل الصوت';
+    btnSoundFab.classList.toggle('muted', soundMuted);
+    btnSoundFab.setAttribute('aria-label', soundMuted ? 'تشغيل الصوت' : 'كتم الصوت');
+    btnSoundFab.title = soundMuted ? 'تشغيل الصوت' : 'كتم الصوت';
   }
   syncMuteButton();
   function ensureAudio() {
@@ -842,6 +864,7 @@
     try { localStorage.setItem('bumpSoundMuted', soundMuted ? '1' : '0'); } catch (e) {}
     if (!soundMuted) { ensureAudio(); playBumpSound(true); }
   };
+  btnSoundFab.onclick = function () { btnMute.onclick(); };
   soundSelect.onchange = function () {
     selectedSound = soundSelect.value;
     try { localStorage.setItem('bumpSound', selectedSound); } catch (e) {}
