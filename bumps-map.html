@@ -739,7 +739,7 @@
   var fab = document.getElementById('btnRecenter');
   // always visible: one tap puts the view back the way it should be (follow me, heading-up, normal zoom, normal tilt)
   var RESET_ZOOM = 17;
-  function getDriveZoom(zoom) { return Math.max(map.getMinZoom(), zoom - 0.5); }
+  function getDriveZoom(zoom) { return Math.max(map.getMinZoom(), zoom - 0.25); }
   fab.onclick = function () {
     follow = true; rotateMode = true;
     btnFollow.classList.add('on'); btnRot.classList.add('on');
@@ -948,7 +948,7 @@
       if (typeof sp === 'number' && sp < 1) h = null; // standing still: GPS heading is random noise, keep the last one
       // low-pass the heading so the rotating map doesn't twitch on every noisy fix
       if (typeof h === 'number' && !isNaN(h)) { gpsH = (gpsH === null) ? h : (gpsH + angDiff(gpsH, h) * 0.45 + 360) % 360; h = gpsH; }
-      if (!meMarker) map.setView(pos, getDriveZoom(17));
+      if (!meMarker) map.setView(pos, map.getZoom());
       setMe(pos, h, p.coords.accuracy);
       // the first fix is often a rough network guess (hundreds of metres off): wait for an accurate one (<= 40 m),
       // or give up waiting after 10 fixes, then rebuild the route from there so the green dot is exactly where you are
