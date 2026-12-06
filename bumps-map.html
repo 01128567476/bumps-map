@@ -336,11 +336,10 @@
   </div>
   <div class="sound-options">
     <select id="soundSelect" aria-label="اختيار صوت التنبيه">
-      <option value="double">تنبيه خفيف</option>
-      <option value="melody">نغمة هادئة</option>
-      <option value="bell">جرس</option>
-      <option value="alarm">إنذار قوي</option>
-      <option value="voice">قول "انتبه مطب قدامك"</option>
+      <option value="hazard">إنذار خطر</option>
+      <option value="siren">صفارة طوارئ</option>
+      <option value="road">تنبيه طريق</option>
+      <option value="emergency">نغمة طوارئ</option>
     </select>
     <button id="btnPreview">تجربة</button>
   </div>
@@ -803,16 +802,16 @@
   // bump alert sound
   var audioCtx = null;
   var soundMuted = false;
-  var selectedSound = 'double';
+  var selectedSound = 'hazard';
   var alertedKey = null;
   try {
     soundMuted = localStorage.getItem('bumpSoundMuted') === '1';
-    selectedSound = localStorage.getItem('bumpSound') || 'double';
+    selectedSound = localStorage.getItem('bumpSound') || 'hazard';
   } catch (e) {}
   var btnMute = document.getElementById('btnMute');
   var btnSoundFab = document.getElementById('btnSoundFab');
   var soundSelect = document.getElementById('soundSelect');
-  if (['double', 'melody', 'bell', 'alarm', 'voice'].indexOf(selectedSound) < 0) selectedSound = 'double';
+  if (['hazard', 'siren', 'road', 'emergency'].indexOf(selectedSound) < 0) selectedSound = 'hazard';
   soundSelect.value = selectedSound;
   function syncMuteButton() {
     btnMute.classList.toggle('on', !soundMuted);
@@ -842,21 +841,23 @@
   function playBumpSound(preview) {
     if (soundMuted && !preview) return;
     ensureAudio();
-    if (selectedSound === 'voice') {
-      try {
-        if ('speechSynthesis' in window) {
-          var speech = new SpeechSynthesisUtterance('انتبه، مطب قدامك');
-          speech.lang = 'ar-EG'; speech.rate = 0.95;
-          window.speechSynthesis.cancel(); window.speechSynthesis.speak(speech);
-        }
-      } catch (e) {}
-      return;
-    }
     if (!audioCtx) return;
-    if (selectedSound === 'double') { beep(880, 0, 0.12, 0.16); beep(660, 0.18, 0.18, 0.16); }
-    if (selectedSound === 'melody') { beep(660, 0, 0.14, 0.13); beep(880, 0.16, 0.14, 0.13); beep(660, 0.32, 0.18, 0.13); }
-    if (selectedSound === 'bell') { beep(1200, 0, 0.55, 0.12); beep(1500, 0.06, 0.35, 0.07); }
-    if (selectedSound === 'alarm') { beep(520, 0, 0.22, 0.20); beep(760, 0.28, 0.22, 0.20); beep(520, 0.56, 0.28, 0.20); }
+    if (selectedSound === 'hazard') {
+      beep(880, 0, 0.16, 0.18); beep(880, 0.24, 0.16, 0.18);
+      beep(880, 0.48, 0.16, 0.18);
+    }
+    if (selectedSound === 'siren') {
+      beep(580, 0, 0.34, 0.16); beep(780, 0.22, 0.34, 0.16);
+      beep(580, 0.44, 0.34, 0.16);
+    }
+    if (selectedSound === 'road') {
+      beep(720, 0, 0.12, 0.16); beep(980, 0.16, 0.12, 0.16);
+      beep(720, 0.32, 0.12, 0.16); beep(980, 0.48, 0.22, 0.16);
+    }
+    if (selectedSound === 'emergency') {
+      beep(640, 0, 0.22, 0.18); beep(960, 0.26, 0.22, 0.18);
+      beep(640, 0.52, 0.22, 0.18); beep(960, 0.78, 0.22, 0.18);
+    }
   }
   btnMute.onclick = function () {
     soundMuted = !soundMuted;
