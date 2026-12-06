@@ -134,9 +134,6 @@
       min-height: 44px;
       font-size: 14px;
     }
-    #menuTrip #btnMute {
-      min-height: 44px;
-    }
     #menuTrip .sound-options {
       margin-top: 8px;
     }
@@ -331,9 +328,6 @@
     <button id="btnDemo">تجربة سواقة</button>
   </div>
   <div class="grp">تنبيه المطبات</div>
-  <div class="row">
-    <button id="btnMute" class="on">🔊 تشغيل الصوت</button>
-  </div>
   <div class="sound-options">
     <select id="soundSelect" aria-label="اختيار صوت التنبيه">
       <option value="hazard">إنذار خطر</option>
@@ -823,14 +817,11 @@
       localStorage.setItem('bumpSound', selectedSound);
     }
   } catch (e) {}
-  var btnMute = document.getElementById('btnMute');
   var btnSoundFab = document.getElementById('btnSoundFab');
   var soundSelect = document.getElementById('soundSelect');
   if (['hazard', 'siren', 'road', 'emergency'].indexOf(selectedSound) < 0) selectedSound = 'hazard';
   soundSelect.value = selectedSound;
   function syncMuteButton() {
-    btnMute.classList.toggle('on', !soundMuted);
-    btnMute.textContent = soundMuted ? '🔇 الصوت مكتوم' : '🔊 تشغيل الصوت';
     btnSoundFab.classList.toggle('muted', soundMuted);
     btnSoundFab.setAttribute('aria-label', soundMuted ? 'تشغيل الصوت' : 'كتم الصوت');
     btnSoundFab.title = soundMuted ? 'تشغيل الصوت' : 'كتم الصوت';
@@ -842,12 +833,14 @@
       if (audioCtx.state === 'suspended') audioCtx.resume();
     } catch (e) {}
   }
-  function beep(freq, start, duration, volume) {
+  function beep(freq, start, duration, volume, endFreq) {
     if (!audioCtx) return;
     var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-    osc.type = 'sine'; osc.frequency.value = freq;
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + start);
+    if (endFreq) osc.frequency.linearRampToValueAtTime(endFreq, audioCtx.currentTime + start + duration);
     gain.gain.setValueAtTime(0.0001, audioCtx.currentTime + start);
-    gain.gain.exponentialRampToValueAtTime(volume || 0.18, audioCtx.currentTime + start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(volume || 0.36, audioCtx.currentTime + start + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + start + duration);
     osc.connect(gain); gain.connect(audioCtx.destination);
     osc.start(audioCtx.currentTime + start);
@@ -858,29 +851,28 @@
     ensureAudio();
     if (!audioCtx) return;
     if (selectedSound === 'hazard') {
-      beep(880, 0, 0.16, 0.18); beep(880, 0.24, 0.16, 0.18);
-      beep(880, 0.48, 0.16, 0.18);
+      beep(880, 0, 0.2, 0.34); beep(880, 0.3, 0.2, 0.34);
+      beep(880, 0.6, 0.2, 0.34);
     }
     if (selectedSound === 'siren') {
-      beep(580, 0, 0.34, 0.16); beep(780, 0.22, 0.34, 0.16);
-      beep(580, 0.44, 0.34, 0.16);
+      beep(620, 0, 0.48, 0.3, 1050); beep(1050, 0.48, 0.48, 0.3, 620);
+      beep(620, 0.96, 0.48, 0.3, 1050);
     }
     if (selectedSound === 'road') {
-      beep(720, 0, 0.12, 0.16); beep(980, 0.16, 0.12, 0.16);
-      beep(720, 0.32, 0.12, 0.16); beep(980, 0.48, 0.22, 0.16);
+      beep(980, 0, 0.18, 0.34); beep(740, 0.24, 0.18, 0.34);
+      beep(980, 0.48, 0.18, 0.34); beep(740, 0.72, 0.24, 0.34);
     }
     if (selectedSound === 'emergency') {
-      beep(640, 0, 0.22, 0.18); beep(960, 0.26, 0.22, 0.18);
-      beep(640, 0.52, 0.22, 0.18); beep(960, 0.78, 0.22, 0.18);
+      beep(560, 0, 0.24, 0.36); beep(880, 0.28, 0.24, 0.36);
+      beep(560, 0.56, 0.24, 0.36); beep(880, 0.84, 0.3, 0.36);
     }
   }
-  btnMute.onclick = function () {
+  btnSoundFab.onclick = function () {
     soundMuted = !soundMuted;
     syncMuteButton();
     try { localStorage.setItem('bumpSoundMuted', soundMuted ? '1' : '0'); } catch (e) {}
     if (!soundMuted) { ensureAudio(); playBumpSound(true); }
   };
-  btnSoundFab.onclick = function () { btnMute.onclick(); };
   soundSelect.onchange = function () {
     selectedSound = soundSelect.value;
     try { localStorage.setItem('bumpSound', selectedSound); } catch (e) {}
@@ -1053,19 +1045,21 @@
   // The blue road is drawn INSIDE a tile layer, like the map itself: every tile is a small canvas that holds a piece of the line.
   // So it is pinched, zoomed, rotated and dragged by exactly the same code as the map tiles, and can never separate from the map.
   // (A normal vector line lives in a separate overlay that has to be re-aligned after every gesture, and on phones it falls behind.)
-  var routeVer = 0, rcache = { z: -1, ver: -1, xs: null, ys: null };
+  var routeVer = 0, routeDrawPts = null, rcache = { z: -1, ver: -1, xs: null, ys: null };
   var DPR = Math.min(2, window.devicePixelRatio || 1), BLEED = 1;
   function routeWeight(z) { return z <= 9 ? 3 : z <= 12 ? 4 : z <= 14 ? 5 : z <= 16 ? 7 : 9; }
   function routeWorld(z) {
     if (rcache.z === z && rcache.ver === routeVer) return rcache;
-    var pts = routePts || (routePts = routePoints()), n = pts.length, xs = new Float64Array(n), ys = new Float64Array(n);
+    var pts = routeDrawPts || routePts || (routePts = routePoints()), n = pts.length, xs = new Float64Array(n), ys = new Float64Array(n);
     for (var i = 0; i < n; i++) { var q = map.project(L.latLng(pts[i][0], pts[i][1]), z); xs[i] = q.x; ys[i] = q.y; }
     // start / end / via dots sit ON the line and are drawn in the same tiles, so they can never drift away from it
     var dots = [];
     function addDot(ll, k) { var q = map.project(L.latLng(ll[0], ll[1]), z); dots.push({ x: q.x, y: q.y, k: k }); }
     if (n >= 2) {
       addDot(pts[0], 0); addDot(pts[n - 1], 1);
-      for (var sI = 0; sI < route.segs.length - 1; sI++) { var sg = route.segs[sI]; if (sg.length) addDot(sg[sg.length - 1], 2); }
+      if (!routeDrawPts) {
+        for (var sI = 0; sI < route.segs.length - 1; sI++) { var sg = route.segs[sI]; if (sg.length) addDot(sg[sg.length - 1], 2); }
+      }
     } else if (route.wps.length) addDot(route.wps[0], 0);
     dots.sort(function (a, b) { return b.k - a.k; }); // via dots first, start/end on top
     rcache = { z: z, ver: routeVer, xs: xs, ys: ys, dots: dots };
@@ -1155,9 +1149,14 @@
     return dist(p, tgt) > 0.5 ? bearing(p, tgt) : bearing(A, B);
   }
   function drawRoute() {
+    routeDrawPts = null;
     routePts = null; routeCum = null; routeLen = 0; snapIdx = 0; routeOn = false; curArc = -1;
     routeVer++; routeTiles.redraw();
     wpLayer.clearLayers(); // (the start / end / via dots are drawn inside the route tiles now)
+  }
+  function drawRemainingDemoRoute(pos, pts, nextIndex) {
+    routeDrawPts = [pos].concat(pts.slice(nextIndex));
+    routeVer++; routeTiles.redraw();
   }
   // the router snaps to the nearest street. When the chosen point is near the street the street point itself is the end of the
   // line (no little hook at the ends); only a point far from any street keeps a connecting leg
@@ -1276,6 +1275,8 @@
     btnFollow.classList.add('on'); btnRot.classList.add('on');
     flattenForDrive();
     placeMeOnRoute(pos, h);
+    var lastRouteDraw = Date.now();
+    drawRemainingDemoRoute(pos, pts, i);
     map.setView(pos, map.getZoom(), { animate: false });
     btnDemo.classList.add('on'); btnDemo.textContent = 'وقف التجربة';
     demoTimer = setInterval(function () {
@@ -1287,6 +1288,10 @@
       }
       if (i >= pts.length) { stopDemo(); return; }
       setMe(pos, bearing(pos, pts[i]));
+      if (Date.now() - lastRouteDraw >= 1000) {
+        lastRouteDraw = Date.now();
+        drawRemainingDemoRoute(pos, pts, i);
+      }
     }, 100);
   }
   drawRoute();
@@ -1450,6 +1455,10 @@
   var demoTimer = null, btnDemo = document.getElementById('btnDemo');
   function stopDemo() {
     if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+    if (routeDrawPts) {
+      routeDrawPts = null;
+      routeVer++; routeTiles.redraw();
+    }
     demoReq++; demoStarting = false; // cancels a demo that is still waiting for the location / route
     demoBumps = []; aheadKey = null; btnDemo.classList.remove('on'); btnDemo.textContent = 'تجربة سواقة'; drawBumps();
   }
