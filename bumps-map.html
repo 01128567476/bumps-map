@@ -747,8 +747,8 @@
   // always visible: one tap puts the view back the way it should be (follow me, heading-up, normal zoom, normal tilt)
   var RESET_ZOOM = 17;
   fab.onclick = function () {
-    follow = true; btnFollow.classList.add('on');
-    rotateMode = true; btnRot.classList.add('on');
+    follow = true; rotateMode = true;
+    btnFollow.classList.add('on'); btnRot.classList.add('on');
     if (dragMode) setDragMode(dragMode);        // leave drag-to-rotate / drag-to-tilt so the map can follow again
     lastBrg = null;
     if (hasPitch) { try { map.setPitch(lastDrive ? 0 : START_PITCH, { animate: false }); } catch (e) {} }
@@ -922,7 +922,8 @@
     }
     if (!navigator.geolocation) { txtEl.innerHTML = '<b>الجهاز مش بيدعم الـ GPS</b>'; return; }
     stopDemo(); gpsH = null; routeSynced = false; syncTries = 0;
-    follow = true; btnFollow.classList.add('on');
+    follow = true; rotateMode = true;
+    btnFollow.classList.add('on'); btnRot.classList.add('on');
     btnTrack.classList.add('on'); btnTrack.textContent = 'وقف التتبع';
     watchId = navigator.geolocation.watchPosition(function (p) {
       var pos = [p.coords.latitude, p.coords.longitude], h = p.coords.heading, sp = p.coords.speed;
@@ -1255,7 +1256,8 @@
     if (pts.length < 2) { stopDemo(); return; }
     var i = 1, pos = pts[0], h = bearing(pts[0], pts[1]);
     // no sample bumps: the demo shows only the bumps you saved
-    follow = true; btnFollow.classList.add('on');
+    follow = true; rotateMode = true;
+    btnFollow.classList.add('on'); btnRot.classList.add('on');
     flattenForDrive();
     placeMeOnRoute(pos, h);
     map.setView(pos, map.getZoom(), { animate: false });
@@ -1438,6 +1440,10 @@
   btnDemo.onclick = function () {
     if (demoTimer || demoStarting) { stopDemo(); return; }
     if (watchId !== null) btnTrack.onclick();
+    follow = true;
+    rotateMode = true;
+    btnFollow.classList.add('on');
+    btnRot.classList.add('on');
     var my = ++demoReq; demoStarting = true;
     btnDemo.textContent = 'بحدد مكانك...';
     getStartPos(function (here) {
@@ -1460,7 +1466,8 @@
     var brg = 20, pos = start, h = brg, step = 0;
     // 20 km road would be too long to wait, so the demo uses 40 km/h and a few sample bumps
     drawBumps();
-    follow = true; btnFollow.classList.add('on');
+    follow = true; rotateMode = true;
+    btnFollow.classList.add('on'); btnRot.classList.add('on');
     flattenForDrive();
     map.setView(pos, map.getZoom(), { animate: false });
     btnDemo.classList.add('on'); btnDemo.textContent = 'وقف التجربة';
