@@ -735,10 +735,11 @@
   // while driving (demo or real GPS) with "the map follows me" on, the arrow is the fixed anchor: touching the screen can't pan
   // the map away from it, and zoom (pinch, wheel, double tap) works around the centre where the arrow is. Zoom/rotate/tilt
   // all pivot on the arrow. When you're not driving, or you turn following off, the map behaves normally.
-  var dragLocked = null, lastDrive = false, prePitch = 0;
+  var dragLocked = null, lastDrive = false, prePitch = 0, preDriveZoom = null;
   var fab = document.getElementById('btnRecenter');
   // always visible: one tap puts the view back the way it should be (follow me, heading-up, normal zoom, normal tilt)
   var RESET_ZOOM = 17;
+  function getDriveZoom(zoom) { return Math.max(map.getMinZoom(), zoom - 0.5); }
   fab.onclick = function () {
     follow = true; rotateMode = true;
     btnFollow.classList.add('on'); btnRot.classList.add('on');
@@ -755,7 +756,7 @@
       if (!meMarker) meMarker = L.marker(pos, { icon: meIcon, zIndexOffset: 1000 }).addTo(map);
       else meMarker.setLatLng(pos);
       mePos = pos;
-      map.setView(pos, RESET_ZOOM, { animate: false });
+      map.setView(pos, lastDrive ? getDriveZoom(RESET_ZOOM) : RESET_ZOOM, { animate: false });
     }
     if (typeof getStartPos === 'function') getStartPos(recenter);
     else recenter(mePos);
@@ -778,7 +779,14 @@
     if (driving !== lastDrive) {
       lastDrive = driving;
       document.documentElement.classList.toggle('drive', driving);
-      if (driving) wakeOn(); else wakeOff();
+      if (driving) {
+        preDriveZoom = map.getZoom();
+        map.setZoom(getDriveZoom(preDriveZoom), { animate: false });
+        wakeOn();
+      } else {
+        wakeOff();
+        if (preDriveZoom !== null) { map.setZoom(preDriveZoom, { animate: false }); preDriveZoom = null; }
+      }
       // the 3D tilt makes the dot drift from its spot while the map follows it (it only snaps right after a zoom),
       // so the map is flattened for the drive and the tilt comes back when the drive stops
       if (typeof hasPitch !== 'undefined' && hasPitch) {
@@ -940,7 +948,7 @@
       if (typeof sp === 'number' && sp < 1) h = null; // standing still: GPS heading is random noise, keep the last one
       // low-pass the heading so the rotating map doesn't twitch on every noisy fix
       if (typeof h === 'number' && !isNaN(h)) { gpsH = (gpsH === null) ? h : (gpsH + angDiff(gpsH, h) * 0.45 + 360) % 360; h = gpsH; }
-      if (!meMarker) map.setView(pos, 17);
+      if (!meMarker) map.setView(pos, getDriveZoom(17));
       setMe(pos, h, p.coords.accuracy);
       // the first fix is often a rough network guess (hundreds of metres off): wait for an accurate one (<= 40 m),
       // or give up waiting after 10 fixes, then rebuild the route from there so the green dot is exactly where you are
