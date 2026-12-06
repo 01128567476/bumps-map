@@ -751,9 +751,20 @@
     if (dragMode) setDragMode(dragMode);        // leave drag-to-rotate / drag-to-tilt so the map can follow again
     lastBrg = null;
     if (hasPitch) { try { map.setPitch(lastDrive ? 0 : START_PITCH, { animate: false }); } catch (e) {} }
-    if (shown) map.setView(shown, RESET_ZOOM, { animate: false });
-    else { map.setBearing(0, { animate: false }); map.setZoom(RESET_ZOOM, { animate: false }); }
-    if (mePos) setMe(mePos, heading);
+    function recenter(pos) {
+      if (!pos) {
+        if (shown) map.setView(shown, RESET_ZOOM, { animate: false });
+        else { map.setBearing(0, { animate: false }); map.setZoom(RESET_ZOOM, { animate: false }); }
+        return;
+      }
+      shown = pos;
+      if (!meMarker) meMarker = L.marker(pos, { icon: meIcon, zIndexOffset: 1000 }).addTo(map);
+      else meMarker.setLatLng(pos);
+      mePos = pos;
+      map.setView(pos, RESET_ZOOM, { animate: false });
+    }
+    if (typeof getStartPos === 'function') getStartPos(recenter);
+    else recenter(mePos);
   };
   // keep the screen on while driving, otherwise the phone locks mid-trip
   var wl = null;
