@@ -697,10 +697,13 @@
       shown = pos; shownH = heading;
       routeOn = !!(sn && routePts && routePts.length > 1); curArc = sn ? sn.arc : -1;
     }
-    var nowT = performance.now();
-    if (lastFixT) { var dtFix = nowT - lastFixT; if (dtFix > 30 && dtFix < 4000) fixDur = fixDur * 0.6 + dtFix * 0.4; }
+    var nowT = performance.now(), dtFix = 0;
+    if (lastFixT) {
+      dtFix = nowT - lastFixT;
+      if (dtFix > 30 && dtFix < 4000) fixDur = fixDur * 0.6 + dtFix * 0.4;
+    }
     lastFixT = nowT;
-    var dur = Math.max(60, fixDur);
+    var dur = demoTimer ? Math.max(60, Math.min(180, dtFix || 100)) : Math.max(60, fixDur);
     // between two GPS fixes the road can bend: instead of a straight chord (which cuts the corner and leaves the line,
     // badly on mobile where fixes are sparse) the dot glides ALONG the route geometry, so it never leaves the blue line
     if (sn && routePts && routePts.length > 1 && routeOn && curArc >= 0) {
