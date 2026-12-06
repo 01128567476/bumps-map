@@ -739,6 +739,7 @@
   var fab = document.getElementById('btnRecenter');
   // always visible: one tap puts the view back the way it should be (follow me, heading-up, normal zoom, normal tilt)
   var RESET_ZOOM = 17;
+  var DRIVE_ZOOM = 18;
   fab.onclick = function () {
     follow = true; rotateMode = true;
     btnFollow.classList.add('on'); btnRot.classList.add('on');
@@ -932,6 +933,7 @@
     stopDemo(); gpsH = null; routeSynced = false; syncTries = 0;
     follow = true; rotateMode = true;
     btnFollow.classList.add('on'); btnRot.classList.add('on');
+    map.setZoom(DRIVE_ZOOM, { animate: false });
     btnTrack.classList.add('on'); btnTrack.textContent = 'وقف التتبع';
     watchId = navigator.geolocation.watchPosition(function (p) {
       var pos = [p.coords.latitude, p.coords.longitude], h = p.coords.heading, sp = p.coords.speed;
@@ -940,7 +942,7 @@
       if (typeof sp === 'number' && sp < 1) h = null; // standing still: GPS heading is random noise, keep the last one
       // low-pass the heading so the rotating map doesn't twitch on every noisy fix
       if (typeof h === 'number' && !isNaN(h)) { gpsH = (gpsH === null) ? h : (gpsH + angDiff(gpsH, h) * 0.45 + 360) % 360; h = gpsH; }
-      if (!meMarker) map.setView(pos, 17);
+      if (!meMarker) map.setView(pos, DRIVE_ZOOM);
       setMe(pos, h, p.coords.accuracy);
       // the first fix is often a rough network guess (hundreds of metres off): wait for an accurate one (<= 40 m),
       // or give up waiting after 10 fixes, then rebuild the route from there so the green dot is exactly where you are
@@ -1303,7 +1305,7 @@
     placeMeOnRoute(pos, h);
     var lastRouteDraw = Date.now();
     updateDemoRouteLine(pos, pts, i);
-    map.setView(pos, map.getZoom(), { animate: false });
+    map.setView(pos, DRIVE_ZOOM, { animate: false });
     btnDemo.classList.add('on'); btnDemo.textContent = 'وقف التجربة';
     demoTimer = setInterval(function () {
       var left = (onConn && i <= 1) ? connSpeed : 1.1;
@@ -1492,6 +1494,7 @@
     rotateMode = true;
     btnFollow.classList.add('on');
     btnRot.classList.add('on');
+    map.setZoom(DRIVE_ZOOM, { animate: false });
     var my = ++demoReq; demoStarting = true;
     btnDemo.textContent = 'بحدد مكانك...';
     getStartPos(function (here) {
@@ -1517,7 +1520,7 @@
     follow = true; rotateMode = true;
     btnFollow.classList.add('on'); btnRot.classList.add('on');
     flattenForDrive();
-    map.setView(pos, map.getZoom(), { animate: false });
+    map.setView(pos, DRIVE_ZOOM, { animate: false });
     btnDemo.classList.add('on'); btnDemo.textContent = 'وقف التجربة';
     demoTimer = setInterval(function () {
       step++;
