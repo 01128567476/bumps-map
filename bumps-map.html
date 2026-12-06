@@ -117,6 +117,32 @@
     width: 100%; min-height: 48px; font: inherit; font-size: 15px; color: var(--fg);
     background: var(--chip); border: 1px solid transparent; border-radius: 16px; padding: 10px 12px;
   }
+  #menuTrip {
+    max-width: 420px;
+    padding: 10px;
+    border-radius: 22px;
+  }
+  #menuTrip .grp {
+    margin: 8px 2px 6px;
+  }
+  #menuTrip .row.big {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #menuTrip .row.big button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  #menuTrip #btnMute {
+    min-height: 44px;
+  }
+  #menuTrip .sound-options {
+    margin-top: 8px;
+  }
+  #menuTrip .sound-options select,
+  #menuTrip .sound-options button {
+    min-height: 44px;
+  }
   button {
     font: inherit; font-size: 14px; font-weight: 600; color: var(--fg);
     background: var(--solid); border: 1px solid var(--line); border-radius: 14px;
