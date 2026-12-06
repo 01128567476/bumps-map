@@ -600,9 +600,9 @@
   function glideFrame(now) {
     var g = glide;
     if (!g || !meMarker) { glideRaf = null; return; }
-    // t runs past 1 when the next fix is late: the dot keeps going at the same speed (up to 1.3x the usual gap) instead of
-    // stopping and then jumping when the fix finally arrives. GPS fixes are never perfectly regular, this hides it.
-    var t = Math.max(0, Math.min(1.3, (now - g.t0) / g.dur));
+    // Live GPS can extrapolate briefly when a fix is late; simulated movement stays on the latest step to avoid bouncing back.
+    var maxT = demoTimer ? 1 : 1.3; // simulated steps must not extrapolate past their latest position
+    var t = Math.max(0, Math.min(maxT, (now - g.t0) / g.dur));
     if (g.arc) {
       // ride the road between fixes: interpolate by arc length, not by a straight chord, so the dot hugs the blue line
       var ga = geomAt(g.arc0 + (g.arc1 - g.arc0) * t);
@@ -707,8 +707,7 @@
     // between two GPS fixes the road can bend: instead of a straight chord (which cuts the corner and leaves the line,
     // badly on mobile where fixes are sparse) the dot glides ALONG the route geometry, so it never leaves the blue line
     if (sn && routePts && routePts.length > 1 && routeOn && curArc >= 0) {
-      glide = { arc: true, arc0: curArc, arc1: sn.arc, t0: nowT, dur: dur };
-      curArc = sn.arc;
+      glide = { arc: true, arc0: curArc, arc1: Math.max(curArc, sn.arc), t0: nowT, dur: dur };
     } else {
       if (sn && routePts && routePts.length > 1) { routeOn = true; curArc = sn.arc; }
       else { routeOn = false; curArc = -1; }
