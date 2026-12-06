@@ -112,6 +112,11 @@
   .menu button { box-shadow: none; background: var(--chip); border-color: transparent; min-height: 48px; border-radius: 16px; flex: 1 1 calc(50% - 4px); text-align: center; }
   .menu button:active { transform: scale(.96); }
   .menu button.on { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; }
+  .sound-options { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+  .sound-options select {
+    width: 100%; min-height: 48px; font: inherit; font-size: 15px; color: var(--fg);
+    background: var(--chip); border: 1px solid transparent; border-radius: 16px; padding: 10px 12px;
+  }
   button {
     font: inherit; font-size: 14px; font-weight: 600; color: var(--fg);
     background: var(--solid); border: 1px solid var(--line); border-radius: 14px;
@@ -278,10 +283,6 @@
     <button id="btnTiltDn">ميل ⬇</button>
     <button id="btnFlat">فرد الخريطة</button>
   </div>
-  <div class="grp">نوع الخريطة</div>
-  <div class="row">
-    <button id="btnBase">الخريطة</button>
-  </div>
 </div>
 
 <div class="menu" id="menuTrip" hidden>
@@ -289,6 +290,20 @@
   <div class="row big">
     <button id="btnTrack">ابدأ التتبع</button>
     <button id="btnDemo">تجربة سواقة</button>
+  </div>
+  <div class="grp">تنبيه المطبات</div>
+  <div class="row">
+    <button id="btnMute" class="on">🔊 تشغيل الصوت</button>
+  </div>
+  <div class="sound-options">
+    <select id="soundSelect" aria-label="اختيار صوت التنبيه">
+      <option value="double">تنبيه خفيف</option>
+      <option value="melody">نغمة هادئة</option>
+      <option value="bell">جرس</option>
+      <option value="alarm">إنذار قوي</option>
+      <option value="voice">قول "انتبه مطب قدامك"</option>
+    </select>
+    <button id="btnPreview">تجربة</button>
   </div>
 </div>
 
@@ -432,7 +447,6 @@
     });
   });
   useBase(baseName, false);
-  document.getElementById('btnBase').onclick = function () { useBase(baseName === 'carto' ? 'esri' : 'carto', true); };
   L.control.zoom({ position: 'topleft' }).addTo(map);
 
   var bumps = [];
@@ -740,6 +754,72 @@
   // after any zoom, put the map back exactly under the arrow
   map.on('zoomend', function () { if (follow && shown && meMarker) map.panTo(followTarget(), { animate: false }); });
 
+  // bump alert sound
+  var audioCtx = null;
+  var soundMuted = false;
+  var selectedSound = 'double';
+  var alertedKey = null;
+  try {
+    soundMuted = localStorage.getItem('bumpSoundMuted') === '1';
+    selectedSound = localStorage.getItem('bumpSound') || 'double';
+  } catch (e) {}
+  var btnMute = document.getElementById('btnMute');
+  var soundSelect = document.getElementById('soundSelect');
+  if (['double', 'melody', 'bell', 'alarm', 'voice'].indexOf(selectedSound) < 0) selectedSound = 'double';
+  soundSelect.value = selectedSound;
+  function syncMuteButton() {
+    btnMute.classList.toggle('on', !soundMuted);
+    btnMute.textContent = soundMuted ? '🔇 الصوت مكتوم' : '🔊 تشغيل الصوت';
+  }
+  syncMuteButton();
+  function ensureAudio() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function beep(freq, start, duration, volume) {
+    if (!audioCtx) return;
+    var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, audioCtx.currentTime + start);
+    gain.gain.exponentialRampToValueAtTime(volume || 0.18, audioCtx.currentTime + start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + start + duration);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime + start);
+    osc.stop(audioCtx.currentTime + start + duration + 0.02);
+  }
+  function playBumpSound(preview) {
+    if (soundMuted && !preview) return;
+    ensureAudio();
+    if (selectedSound === 'voice') {
+      try {
+        if ('speechSynthesis' in window) {
+          var speech = new SpeechSynthesisUtterance('انتبه، مطب قدامك');
+          speech.lang = 'ar-EG'; speech.rate = 0.95;
+          window.speechSynthesis.cancel(); window.speechSynthesis.speak(speech);
+        }
+      } catch (e) {}
+      return;
+    }
+    if (!audioCtx) return;
+    if (selectedSound === 'double') { beep(880, 0, 0.12, 0.16); beep(660, 0.18, 0.18, 0.16); }
+    if (selectedSound === 'melody') { beep(660, 0, 0.14, 0.13); beep(880, 0.16, 0.14, 0.13); beep(660, 0.32, 0.18, 0.13); }
+    if (selectedSound === 'bell') { beep(1200, 0, 0.55, 0.12); beep(1500, 0.06, 0.35, 0.07); }
+    if (selectedSound === 'alarm') { beep(520, 0, 0.22, 0.20); beep(760, 0.28, 0.22, 0.20); beep(520, 0.56, 0.28, 0.20); }
+  }
+  btnMute.onclick = function () {
+    soundMuted = !soundMuted;
+    syncMuteButton();
+    try { localStorage.setItem('bumpSoundMuted', soundMuted ? '1' : '0'); } catch (e) {}
+    if (!soundMuted) { ensureAudio(); playBumpSound(true); }
+  };
+  soundSelect.onchange = function () {
+    selectedSound = soundSelect.value;
+    try { localStorage.setItem('bumpSound', selectedSound); } catch (e) {}
+  };
+  document.getElementById('btnPreview').onclick = function () { ensureAudio(); playBumpSound(true); };
+
   var banner = document.getElementById('banner'), distEl = document.getElementById('dist'), txtEl = document.getElementById('txt');
   var ALERT_M = 100; // the bump alert starts at 100 m
   var vibKey = null;
@@ -767,11 +847,18 @@
     var key = best ? best[0] + ',' + best[1] : null;
     if (key !== aheadKey) { aheadKey = key; refreshAhead(); }
     if (best) {
+      // one alert when the nearest bump ahead first enters the 100 m zone
+      if (bestD <= ALERT_M) {
+        if (alertedKey !== key) { alertedKey = key; playBumpSound(false); }
+      } else if (alertedKey === key) {
+        alertedKey = null;
+      }
       // one short buzz when a bump gets close (Android; iOS Safari doesn't support vibration)
       if (bestD < 60 && vibKey !== key) { vibKey = key; try { if (navigator.vibrate) navigator.vibrate([140, 70, 140]); } catch (e) {} }
       setBanner('banner' + (bestD < 50 ? ' close' : ' near'), Math.round(bestD) + ' م', '<b>مطب قدامك</b><br>هدّي السرعة');
     } else {
       vibKey = null;
+      alertedKey = null;
       setBanner('banner', '--', '<b>مفيش مطب قدامك</b><br>الطريق فاضي لحد دلوقتي');
     }
   }
