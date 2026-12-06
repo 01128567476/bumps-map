@@ -818,6 +818,10 @@
   try {
     soundMuted = localStorage.getItem('bumpSoundMuted') === '1';
     selectedSound = localStorage.getItem('bumpSound') || 'hazard';
+    if (['double', 'melody', 'bell', 'alarm', 'voice'].indexOf(selectedSound) >= 0) {
+      selectedSound = 'hazard';
+      localStorage.setItem('bumpSound', selectedSound);
+    }
   } catch (e) {}
   var btnMute = document.getElementById('btnMute');
   var btnSoundFab = document.getElementById('btnSoundFab');
